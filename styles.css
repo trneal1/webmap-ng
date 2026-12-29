@@ -120,7 +120,7 @@ body { margin:0; display:flex; height:100vh; overflow:hidden; font-family:Arial;
 }
 
 #stateReport {
-    width:min(540px, 90vw);
+    width:min(640px, 90vw);
     padding:0;
     border:0;
     border-radius:9px;
@@ -135,7 +135,7 @@ body { margin:0; display:flex; height:100vh; overflow:hidden; font-family:Arial;
 #stateReport div { max-height:65vh; overflow:auto; }
 #stateReport table { width:100%; border-spacing:0; font-size:14px; }
 #stateReport :is(th,td) { text-align:left; padding:7px 14px; }
-#stateReport :is(th,td):last-child { text-align:right; font-variant-numeric:tabular-nums; }
+#stateReport :is(th,td):nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
 #stateReport th { position:sticky; top:0; background:#244766; color:white; }
 #stateReport tbody tr:nth-child(even) { background:#eff5fa; }
 #stateReport td:first-child { font-weight:bold; color:#244766; }

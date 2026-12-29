@@ -38,22 +38,22 @@ function showStateReport(dialog){
     const period=historyMapActive ? historyMapRangeLabel :
         historyModeActive ? new Date(historyFrameTimestamp).toLocaleString() : "Live map";
     dialog.querySelector("p").textContent=states.size
-        ? period+" · Snapshot of distinct alerts per state" : "County data unavailable";
+        ? period+" · Distinct alerts and impacted counties by state and alert type" : "County data unavailable";
     const body=dialog.querySelector("tbody");
     body.replaceChildren();
     const inactive=[];
-    function addRow(state,title,count){
+    function addRow(state,title,count,counties){
         const row=body.insertRow();
         if(!count) row.className="inactive";
-        for(const value of [state,title,count]) row.insertCell().textContent=value;
+        for(const value of [state,title,count,counties]) row.insertCell().textContent=value;
     }
     for(const state of [...states.keys()].sort()){
-        const {alertTitleCounts}=getAlertTitleSummary(states.get(state));
+        const {alertTitleCounts,countyTitleCounts}=getAlertTitleSummary(states.get(state));
         const titles=Object.keys(alertTitleCounts).sort();
         if(!titles.length) inactive.push(state);
-        for(const title of titles) addRow(state,title,alertTitleCounts[title]);
+        for(const title of titles) addRow(state,title,alertTitleCounts[title],countyTitleCounts[title]);
     }
-    for(const state of inactive) addRow(state,"No matching alerts",0);
+    for(const state of inactive) addRow(state,"No matching alerts",0,0);
     dialog.showModal();
     const region=dialog.querySelector("div");
     region.scrollTop=0;

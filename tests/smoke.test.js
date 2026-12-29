@@ -110,7 +110,7 @@ async function run(){
             window.savedReportData={rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts};
             const shared={id:"shared",event:"Wind Advisory",severity:"Severe"};
             const flood={id:"flood",event:"Flood Warning",severity:"Severe"};
-            rawData={"01001":[shared,flood],"01003":[shared,{...shared,id:"second"}],
+            rawData={"01001":[shared,flood,{...flood,id:"another"}],"01003":[shared,{...shared,id:"second"}],
                 "02013":[shared],"04001":[{...flood,severity:"Minor"}]};
             countyFeatureByFips={};
             for(const fips of Object.keys(rawData)){
@@ -126,8 +126,8 @@ async function run(){
         await page.keyboard.press("b");
         assert(await page.locator("#stateReport").isVisible(),"B should open the report from the focused map");
         assert.deepStrictEqual(await reportRows(),[
-            ["AK","Wind Advisory","1"],["AL","Flood Warning","1"],
-            ["AL","Wind Advisory","2"],["AZ","No matching alerts","0"]
+            ["AK","Wind Advisory","1","1"],["AL","Flood Warning","2","1"],
+            ["AL","Wind Advisory","2","2"],["AZ","No matching alerts","0","0"]
         ]);
         await page.keyboard.press("b");
         await page.waitForSelector("#stateReport",{state:"hidden"});
@@ -138,7 +138,7 @@ async function run(){
         });
         await page.keyboard.press("b");
         assert(await page.locator("#stateReport").isVisible(),"lowercase b should work from sidebar buttons");
-        assert.deepStrictEqual((await reportRows())[0],["AK","Flood Warning","1"]);
+        assert.deepStrictEqual((await reportRows())[0],["AK","Flood Warning","1","1"]);
         await page.keyboard.press("Escape");
         await page.waitForSelector("#stateReport",{state:"hidden"});
         await page.evaluate(()=>{
