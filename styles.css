@@ -119,6 +119,28 @@ body { margin:0; display:flex; height:100vh; overflow:hidden; font-family:Arial;
     border-left:2px solid #333;
 }
 
+#stateReport {
+    width:min(540px, 90vw);
+    padding:0;
+    border:0;
+    border-radius:9px;
+    box-shadow:0 12px 48px #10203055;
+}
+#stateReport::backdrop { background:#10203066; }
+#stateReport header { padding:16px; }
+#stateReport form { float:right; }
+#stateReport button { padding:5px 12px; cursor:pointer; }
+#stateReport h3 { margin:0; }
+#stateReport p { margin:8px 0 0; font-size:13px; color:#475569; }
+#stateReport div { max-height:65vh; overflow:auto; }
+#stateReport table { width:100%; border-spacing:0; font-size:14px; }
+#stateReport :is(th,td) { text-align:left; padding:7px 14px; }
+#stateReport :is(th,td):last-child { text-align:right; font-variant-numeric:tabular-nums; }
+#stateReport th { position:sticky; top:0; background:#244766; color:white; }
+#stateReport tbody tr:nth-child(even) { background:#eff5fa; }
+#stateReport td:first-child { font-weight:bold; color:#244766; }
+#stateReport .inactive { color:#64748b; }
+
 #sidebarHeader {
     display:flex;
     align-items:center;

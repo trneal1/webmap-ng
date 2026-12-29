@@ -182,6 +182,7 @@
         <kbd>A</kbd><span>History alert-count map</span>
         <kbd>G</kbd><span>Event plot</span>
         <kbd>T</kbd><span>Event title filter</span>
+        <kbd>b</kbd><span>State report by alert type</span>
         <kbd>Q</kbd><span>Precipitation controls</span>
         <kbd>Y</kbd><span>Lightning controls</span>
         <kbd>K</kbd><span>Cloud layer on/off</span>
@@ -446,6 +447,19 @@
 
 </div>
 
+<dialog id="stateReport" aria-labelledby="stateReportTitle">
+  <header>
+    <form method="dialog"><button aria-label="Close state report">Close</button></form>
+    <h3 id="stateReportTitle">State Report</h3>
+    <p></p>
+  </header>
+  <div tabindex="0" role="region" aria-label="Alert counts by state">
+    <table>
+      <thead><tr><th>State</th><th>Weather alert type</th><th>Count</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</dialog>
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
 
 <script type="module" src="src/main.js"></script>

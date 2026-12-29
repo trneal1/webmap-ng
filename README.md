@@ -156,6 +156,7 @@ Panels:
 - `A`: history alert-count map
 - `G`: event plot
 - `T`: event title filter
+- Press `B` for a snapshot of alert counts by state and event type. Each alert counts once per affected state across mapped counties. The report uses the current filters or the selected History Alert Map range and event types. Press `B` again or `Esc` to close.
 - `Q`: precipitation controls
 - `Y`: lightning controls
 - `K`: cloud layer on/off

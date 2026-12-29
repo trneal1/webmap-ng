@@ -23,6 +23,43 @@ function getFiltered(fips){
     });
 }
 
+function showStateReport(dialog){
+    const states=new Map();
+    const source=historyMapActive ? historyMapCountyAlerts : rawData;
+    for(const [fips,feature] of Object.entries(countyFeatureByFips)){
+        const code=String(feature.properties.STATE).padStart(2,"0");
+        const state=stateAbbreviations[code] || code;
+        if(!states.has(state)) states.set(state,{});
+        if(source[fips]?.length){
+            states.get(state)[fips]=historyMapActive ? source[fips] : getFiltered(fips);
+        }
+    }
+
+    const period=historyMapActive ? historyMapRangeLabel :
+        historyModeActive ? new Date(historyFrameTimestamp).toLocaleString() : "Live map";
+    dialog.querySelector("p").textContent=states.size
+        ? period+" · Snapshot of distinct alerts per state" : "County data unavailable";
+    const body=dialog.querySelector("tbody");
+    body.replaceChildren();
+    const inactive=[];
+    function addRow(state,title,count){
+        const row=body.insertRow();
+        if(!count) row.className="inactive";
+        for(const value of [state,title,count]) row.insertCell().textContent=value;
+    }
+    for(const state of [...states.keys()].sort()){
+        const {alertTitleCounts}=getAlertTitleSummary(states.get(state));
+        const titles=Object.keys(alertTitleCounts).sort();
+        if(!titles.length) inactive.push(state);
+        for(const title of titles) addRow(state,title,alertTitleCounts[title]);
+    }
+    for(const state of inactive) addRow(state,"No matching alerts",0);
+    dialog.showModal();
+    const region=dialog.querySelector("div");
+    region.scrollTop=0;
+    region.focus();
+}
+
 function getEventTitleCounts(){
     const summary=getAlertTitleSummary(rawData,{ displayableCountiesOnly:true });
     return Object.keys(summary.alertTitleCounts)

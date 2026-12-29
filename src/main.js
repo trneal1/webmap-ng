@@ -24,7 +24,7 @@ const webmapSectionScripts = [
     'src/sections/104-event-plot.js',
     'src/sections/105-history-panel.js',
     'src/sections/106-county-history-panel.js',
-    'src/sections/110-search.js',
+    'src/sections/110-search.js?v=state-report-2',
     'src/sections/120-data.js',
     'src/sections/130-map.js',
     'src/sections/140-state-border-scaling.js',
@@ -37,7 +37,7 @@ const webmapSectionScripts = [
     'src/sections/210-init.js',
     'src/sections/220-update-timer.js',
     'src/sections/230-right-click-pan.js',
-    'src/sections/240-keyboard-zoom-controls.js',
+    'src/sections/240-keyboard-zoom-controls.js?v=state-report-2',
     'src/sections/250-dom-bindings.js',
 ];
 

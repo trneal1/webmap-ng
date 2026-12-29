@@ -56,6 +56,16 @@ function togglePopupWindowsVisibility(){
 }
 
 Webmap.services.dom.listenDocument('keydown',(e) => {
+    const report=document.getElementById("stateReport");
+    const reportKey=(e.key==="b" || e.key==="B") && !e.ctrlKey && !e.altKey && !e.metaKey;
+    if(report.open){
+        if(reportKey && !e.repeat) report.close();
+        return;
+    }
+    if(reportKey){
+        if(!e.repeat && !isFormControl(e.target)) showStateReport(report);
+        return;
+    }
     if (shouldIgnoreShortcutEvent(e)) return;
 
     const storedViewDigit = getStoredViewDigit(e);

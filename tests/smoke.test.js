@@ -105,6 +105,47 @@ async function run(){
         await expectPanelOpen(page,"#plotPanel");
         await page.click("#closePlot");
 
+        await page.evaluate(()=>{
+            document.querySelector("#map .leaflet-control-zoom-in").focus();
+            window.savedReportData={rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts};
+            const shared={id:"shared",event:"Wind Advisory",severity:"Severe"};
+            const flood={id:"flood",event:"Flood Warning",severity:"Severe"};
+            rawData={"01001":[shared,flood],"01003":[shared,{...shared,id:"second"}],
+                "02013":[shared],"04001":[{...flood,severity:"Minor"}]};
+            countyFeatureByFips={};
+            for(const fips of Object.keys(rawData)){
+                countyFeatureByFips[fips]={properties:{STATE:fips.slice(0,2)}};
+            }
+            filters={severity:"Severe"};
+            historyMapActive=false;
+            historyMapCountyAlerts={"02013":[flood]};
+        });
+        assert(await page.evaluate(()=>document.activeElement.matches("#map .leaflet-control-zoom-in")));
+        const reportRows=()=>page.locator("#stateReport[open] tbody tr").evaluateAll(rows=>
+            rows.map(row=>Array.from(row.cells,cell=>cell.textContent)));
+        await page.keyboard.press("b");
+        assert(await page.locator("#stateReport").isVisible(),"B should open the report from the focused map");
+        assert.deepStrictEqual(await reportRows(),[
+            ["AK","Wind Advisory","1"],["AL","Flood Warning","1"],
+            ["AL","Wind Advisory","2"],["AZ","No matching alerts","0"]
+        ]);
+        await page.keyboard.press("b");
+        await page.waitForSelector("#stateReport",{state:"hidden"});
+        await page.evaluate(()=>{
+            historyMapActive=true;
+            openSidebar();
+            document.getElementById("closeSidebar").focus();
+        });
+        await page.keyboard.press("b");
+        assert(await page.locator("#stateReport").isVisible(),"lowercase b should work from sidebar buttons");
+        assert.deepStrictEqual((await reportRows())[0],["AK","Flood Warning","1"]);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("#stateReport",{state:"hidden"});
+        await page.evaluate(()=>{
+            ({rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts}=window.savedReportData);
+            delete window.savedReportData;
+        });
+
         const countyHistoryLinkScope = await page.evaluate(async()=>{
             const originalReload = reloadCountyHistoryFromControls;
             try{
