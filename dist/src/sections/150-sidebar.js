@@ -64,10 +64,7 @@ function showSidebar(fips,name,f,shouldOpen=true,focusAlertId=null){
         <i>${a.severity}</i><br><br>
 
         <b>Start:</b> ${a.sent ? new Date(a.sent).toLocaleString() : "N/A"}<br>
-        <b>Expires:</b> ${a.expires ? new Date(a.expires).toLocaleString() : "N/A"}<br>
-
-        <b>Expires in:</b>
-        <span class="timer" data-exp="${a.expires}" data-ref="${historyModeActive && historyFrameTimestamp ? historyFrameTimestamp : ""}"></span><br><br>
+        ${renderAlertTimes(a)}<br>
 
         <b>Headline:</b><br>
         ${a.headline || "No headline provided."}<br><br>
@@ -144,7 +141,7 @@ async function loadHistoryMapCountyAlertsIntoSidebar(fips){
             <i>${escapeHtml(a.severity || "N/A")}</i><br><br>
 
             <b>Start:</b> ${a.sent ? new Date(a.sent).toLocaleString() : "N/A"}<br>
-            <b>Expires:</b> ${a.expires ? new Date(a.expires).toLocaleString() : "N/A"}<br><br>
+            ${renderAlertTimes(a)}<br>
 
             <b>Headline:</b><br>
             ${escapeHtml(a.headline || "No headline provided.")}<br><br>

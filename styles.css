@@ -120,6 +120,11 @@ body { margin:0; display:flex; height:100vh; overflow:hidden; font-family:Arial;
 }
 
 #stateReport {
+    position:fixed;
+    box-sizing:border-box;
+    max-width:100vw;
+    max-height:100vh;
+    overflow:hidden;
     width:min(640px, 90vw);
     padding:0;
     border:0;
@@ -127,19 +132,62 @@ body { margin:0; display:flex; height:100vh; overflow:hidden; font-family:Arial;
     box-shadow:0 12px 48px #10203055;
 }
 #stateReport::backdrop { background:#10203066; }
-#stateReport header { padding:16px; }
+#stateReport[open] { display:flex; flex-direction:column; }
+#stateReport header { padding:16px; cursor:move; user-select:none; touch-action:none; flex:none; }
+#stateReport p { max-height:12vh; overflow:auto; }
+#stateReport .reportGrip {
+    align-self:flex-end; flex:0 0 18px; width:20px; cursor:nwse-resize; touch-action:none;
+    background:repeating-linear-gradient(135deg,transparent 0 3px,#52677c 3px 5px);
+    clip-path:polygon(100% 0,100% 100%,0 100%);
+}
 #stateReport form { float:right; }
 #stateReport button { padding:5px 12px; cursor:pointer; }
 #stateReport h3 { margin:0; }
 #stateReport p { margin:8px 0 0; font-size:13px; color:#475569; }
 #stateReport div { max-height:65vh; overflow:auto; }
+#stateReport.positioned { margin:0; inset:auto; }
+#stateReport.positioned div { max-height:none; flex:1; min-height:0; container-type:size; }
+#stateReport.positioned thead button { max-height: min(250px, 60cqh); }
 #stateReport table { width:100%; border-spacing:0; font-size:14px; }
 #stateReport :is(th,td) { text-align:left; padding:7px 14px; }
-#stateReport :is(th,td):nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
-#stateReport th { position:sticky; top:0; background:#244766; color:white; }
+#stateReport thead th { position:sticky; top:0; z-index:2; background:#244766; color:white; }
+#stateReport tbody tr { background:white; }
 #stateReport tbody tr:nth-child(even) { background:#eff5fa; }
-#stateReport td:first-child { font-weight:bold; color:#244766; }
+#stateReport tbody th { color:#244766; background:inherit; }
+#stateReport[data-key="x"] { width:min(1050px, 94vw); }
+#stateReport[data-key="x"] :is(th,td) { white-space:nowrap; }
+#stateReport[data-key="b"] { width:94vw; }
+#stateReport[data-key="b"] th:first-child {
+    position:sticky; left:0; z-index:1;
+    width:72px; min-width:72px;
+    box-shadow:2px 0 3px #10203022;
+}
+#stateReport[data-key="b"] thead th:first-child { z-index:3; }
+#stateReport[data-key="b"] tbody th { padding:0; }
+#stateReport table button {
+    display:block; width:100%; padding:7px 14px; border:0;
+    background:transparent; color:inherit; font:inherit; text-align:left;
+    text-decoration:underline; text-underline-offset:3px; outline-offset:-3px;
+}
+#stateReport tbody button:hover { background:#dbeafe; }
+#stateReport tbody button[aria-pressed="true"] { background:#16639b; color:white; }
+#stateReport[data-key="b"] :is(th,td):not(:first-child) {
+    text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums;
+    min-width:32px; padding:7px 5px;
+}
 #stateReport .inactive { color:#64748b; }
+#stateReport[data-key="b"] thead th:not(:first-child) { padding:0; vertical-align:bottom; }
+#stateReport thead button {
+    writing-mode:vertical-rl;
+    transform:rotate(180deg);
+    white-space:normal;
+    overflow-wrap:anywhere;
+    max-height:min(250px,32vh);
+    padding:10px 6px;
+    text-align:start;
+}
+#stateReport thead button:hover { background:#16639b; }
+#stateReport thead button[aria-pressed="true"] { background:#ffda80; color:#173651; }
 
 #sidebarHeader {
     display:flex;

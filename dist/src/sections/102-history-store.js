@@ -195,6 +195,7 @@ function getStorableAlertPolygonFeatures(features=liveAlertFeatures){
                     messageType:p.messageType || "",
                     references:p.references || [],
                     expires:p.expires,
+                    ends:p.ends,
                     sent:p.sent
                 }
             };

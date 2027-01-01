@@ -15,6 +15,7 @@ function processAlerts(data){
             messageType:p.messageType||"",
             references:p.references||[],
             expires:p.expires,
+            ends:p.ends,
             sent:p.sent
         };
 
@@ -56,6 +57,7 @@ function getAlertFromFeature(feature){
         messageType:p.messageType || "",
         references:p.references || [],
         expires:p.expires,
+        ends:p.ends,
         sent:p.sent
     };
 }
@@ -83,8 +85,7 @@ function showAlertPolygonsInSidebar(features){
 
         <b>Area:</b> ${alert.areaDesc || "N/A"}<br>
         <b>Start:</b> ${alert.sent ? new Date(alert.sent).toLocaleString() : "N/A"}<br>
-        <b>Expires:</b> ${alert.expires ? new Date(alert.expires).toLocaleString() : "N/A"}<br>
-        <b>Expires in:</b> <span class="timer" data-exp="${alert.expires || ""}"></span><br><br>
+        ${renderAlertTimes(alert)}<br>
 
         <b>Headline:</b><br>${alert.headline || "No headline provided."}<br><br>
         <b>Description:</b><br>${alert.description || "No description provided."}<br>

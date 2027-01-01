@@ -79,6 +79,7 @@ async function run(){
 
     try{
         await waitForApp(page);
+        await page.waitForFunction(()=>startupStatusState.counties && startupStatusState.historyMap);
 
         const namespaceShape = await page.evaluate(()=>({
             hasConfig:Boolean(window.Webmap.config),
@@ -107,14 +108,17 @@ async function run(){
 
         await page.evaluate(()=>{
             document.querySelector("#map .leaflet-control-zoom-in").focus();
-            window.savedReportData={rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts};
-            const shared={id:"shared",event:"Wind Advisory",severity:"Severe"};
+            window.savedReportData={historyMapCache,rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts};
+            const shared={id:"shared",expires:"2099-01-01",event:"Wind Advisory",severity:"Severe"};
             const flood={id:"flood",event:"Flood Warning",severity:"Severe"};
-            rawData={"01001":[shared,flood,{...flood,id:"another"}],"01003":[shared,{...shared,id:"second"}],
+            rawData={"01001":[shared,flood,{...flood,id:"another"},{...flood,id:"old",sent:"2000-12-31",expires:"2001-01-01",ends:"2099-01-02"}],"01003":[shared,{...shared,id:"second"}],
                 "02013":[shared],"04001":[{...flood,severity:"Minor"}]};
+            historyMapCache={frames:[{timestamp:Date.now(),countyAlerts:{
+                "01001":[{...flood,id:"history-only",expires:"2002-01-01"}]
+            }}]};
             countyFeatureByFips={};
             for(const fips of Object.keys(rawData)){
-                countyFeatureByFips[fips]={properties:{STATE:fips.slice(0,2)}};
+                countyFeatureByFips[fips]={properties:{STATE:fips.slice(0,2),NAME:"Autauga"}};
             }
             filters={severity:"Severe"};
             historyMapActive=false;
@@ -123,12 +127,119 @@ async function run(){
         assert(await page.evaluate(()=>document.activeElement.matches("#map .leaflet-control-zoom-in")));
         const reportRows=()=>page.locator("#stateReport[open] tbody tr").evaluateAll(rows=>
             rows.map(row=>Array.from(row.cells,cell=>cell.textContent)));
+        async function checkReportWindow(){
+            const report=page.locator("#stateReport");
+            const before=await report.boundingBox();
+            const drag=async (x,y,dx,dy)=>{
+                await page.mouse.move(x,y);
+                await page.mouse.down();
+                await page.mouse.move(x+dx,y+dy,{steps:4});
+                await page.mouse.up();
+            };
+            await drag(before.x+40,before.y+22,-20,-20);
+            const moved=await report.boundingBox();
+            assert(Math.abs(moved.x-before.x+20)<1 && Math.abs(moved.y-before.y+20)<1);
+            await drag(moved.x+moved.width-7,moved.y+moved.height-6,-60,40);
+            const resized=await report.boundingBox();
+            assert(Math.abs(resized.width-moved.width+60)<1 && Math.abs(resized.height-moved.height-40)<1);
+        }
+        const times=await page.evaluate(()=>{
+            const feature={id:"test",properties:{geocode:{SAME:["001001"]},expires:"2001-01-01",ends:"2099-01-02"}};
+            const alert=processAlerts({features:[feature]})["01001"][0];
+            const el=document.createElement("div");
+            el.innerHTML=renderAlertTimes(alert);
+            const popup=document.createElement("div");
+            popup.innerHTML='<h3></h3><div class="event-detail-body"></div>';
+            renderHistoryAlertReferencePopup(popup,"test",{alert,fips:"01001"});
+            if(!popup.innerHTML.includes(el.innerHTML)) throw Error("Reference popup times differ from sidebar");
+            renderHistoryAlertReferencePopup(popup,"test",{alert:{...alert,ends:null},fips:"01001"});
+            if(!popup.textContent.includes("Event ends: N/A")) throw Error("Missing end time fallback");
+            return [el.textContent,renderAlertTimes({...alert,ends:null}),getAlertFromFeature(feature).ends];
+        });
+        assert.match(times[0],/Message expires in: Expired.*Event ends in: \d+ days/);
+        assert.match(times[1],/Event ends:<\/b> N\/A/);
+        assert.strictEqual(times[2],"2099-01-02");
+        await page.keyboard.press("x");
+        assert.deepStrictEqual(await reportRows(),[await page.evaluate(()=>{
+            const format=new Intl.DateTimeFormat(undefined,{dateStyle:"short",timeStyle:"medium"});
+            return ["AL","Autauga","Flood Warning",format.format(new Date("2000-12-31")),format.format(new Date("2001-01-01")),format.format(new Date("2099-01-02"))];
+        })]);
+        await page.keyboard.press("x");
+        await page.waitForSelector("#stateReport",{state:"hidden"});
+        await page.keyboard.press("e");
+        assert.deepStrictEqual(await reportRows(),[
+            ["Flood Warning","AL"],["Wind Advisory","AK, AL"]
+        ]);
+        await checkReportWindow();
+        await page.keyboard.press("e");
+        await page.waitForSelector("#stateReport",{state:"hidden"});
         await page.keyboard.press("b");
         assert(await page.locator("#stateReport").isVisible(),"B should open the report from the focused map");
+        assert.deepStrictEqual(await page.locator("#stateReport thead th").allTextContents(),
+            ["State","Flood Warning","Wind Advisory"]);
         assert.deepStrictEqual(await reportRows(),[
-            ["AK","Wind Advisory","1","1"],["AL","Flood Warning","2","1"],
-            ["AL","Wind Advisory","2","2"],["AZ","No matching alerts","0","0"]
+            ["AK","\u2014","1"],["AL","1","2"],["AZ","\u2014","\u2014"]
         ]);
+        assert(await page.evaluate(()=>{
+            const region=document.querySelector("#stateReport div");
+            region.style.cssText="width:140px;height:165px";
+            region.scrollTo(80,30);
+            const {top,left}=region.getBoundingClientRect();
+            const rect=selector=>region.querySelector(selector).getBoundingClientRect();
+            const pinned=rect("thead button").height>rect("thead button").width &&
+                region.scrollLeft>0 && region.scrollTop>0 &&
+                Math.abs(rect("thead th:nth-child(2)").top-top)<1 &&
+                Math.abs(rect("tbody th").left-left)<1 &&
+                Math.abs(rect("thead th").left-left)<1 && Math.abs(rect("thead th").top-top)<1;
+            region.removeAttribute("style");
+            return pinned;
+        }),"State and event headings should stay pinned");
+        await checkReportWindow();
+        const visibleStates=()=>page.locator("#stateReport tbody th:visible").allTextContents();
+        const visibleEvents=()=>page.locator("#stateReport thead button:visible").allTextContents();
+        const select=name=>page.locator("#stateReport table").getByRole("button",{name,exact:true}).click();
+        const allStates=["AK","AL","AZ"];
+        const allEvents=["Flood Warning","Wind Advisory"];
+        await select("Flood Warning");
+        assert.deepStrictEqual(await visibleStates(),["AL"]);
+        await page.keyboard.press("c");
+        assert.deepStrictEqual(await visibleEvents(),["Flood Warning"]);
+        await page.keyboard.press("c");
+        assert.deepStrictEqual(await visibleEvents(),allEvents);
+        assert.deepStrictEqual(await visibleStates(),["AL"]);
+        await page.keyboard.press("Space");
+        assert.deepStrictEqual(await page.locator("#stateReport tbody td:visible").allTextContents(),["2","2"]);
+        await select("Wind Advisory");
+        assert.deepStrictEqual(await visibleStates(),["AK","AL"]);
+        await page.keyboard.press("Escape");
+        assert.deepStrictEqual(await visibleStates(),allStates);
+        assert.match(await page.locator("#stateReport p").innerText(),/Active alerts/);
+        await page.keyboard.press("Space");
+        await select("AK");
+        assert.deepStrictEqual(await visibleEvents(),["Wind Advisory"]);
+        await select("AL");
+        assert.deepStrictEqual(await visibleEvents(),allEvents);
+        assert.strictEqual(await page.locator("#stateReport tbody [aria-pressed=true]").count(),2);
+        await page.keyboard.press("c");
+        assert.deepStrictEqual(await visibleStates(),["AK","AL"]);
+        await page.keyboard.press("c");
+        assert.deepStrictEqual(await visibleStates(),allStates);
+        await select("Wind Advisory");
+        assert.strictEqual(await page.locator("#stateReport tbody [aria-pressed=true]").count(),0);
+        await select("AK");
+        assert.deepStrictEqual(await visibleStates(),allStates);
+        assert.strictEqual(await page.locator("#stateReport thead [aria-pressed=true]").count(),0);
+        await select("AK");
+        await select("AZ");
+        assert.deepStrictEqual(await visibleEvents(),[]);
+        assert.match(await page.locator("#stateReport p").innerText(),/No matching events in AZ/);
+        await page.keyboard.press("c");
+        assert.deepStrictEqual(await visibleStates(),["AZ"]);
+        await page.keyboard.press("Escape");
+        assert.deepStrictEqual(await visibleStates(),allStates);
+        await page.keyboard.press("Escape");
+        assert.deepStrictEqual(await visibleEvents(),allEvents);
+        assert.strictEqual(await page.locator("#stateReport [aria-pressed=true]").count(),0);
         await page.keyboard.press("b");
         await page.waitForSelector("#stateReport",{state:"hidden"});
         await page.evaluate(()=>{
@@ -138,11 +249,13 @@ async function run(){
         });
         await page.keyboard.press("b");
         assert(await page.locator("#stateReport").isVisible(),"lowercase b should work from sidebar buttons");
-        assert.deepStrictEqual((await reportRows())[0],["AK","Flood Warning","1","1"]);
+        assert.deepStrictEqual(await reportRows(),[["AK","1"],["AL","\u2014"],["AZ","\u2014"]]);
+        await page.keyboard.press("Shift+E");
+        assert.deepStrictEqual(await reportRows(),[["Flood Warning","AK"]]);
         await page.keyboard.press("Escape");
         await page.waitForSelector("#stateReport",{state:"hidden"});
         await page.evaluate(()=>{
-            ({rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts}=window.savedReportData);
+            ({historyMapCache,rawData,countyFeatureByFips,filters,historyMapActive,historyMapCountyAlerts}=window.savedReportData);
             delete window.savedReportData;
         });
 

@@ -23,7 +23,62 @@ function getFiltered(fips){
     });
 }
 
-function showStateReport(dialog){
+function showExpiredReport(dialog){
+    const now=Date.now();
+    const seen=new Set();
+    const rows=[];
+    const source=historyModeActive || historyMapActive ? liveRawData : rawData;
+    for(const [fips,alerts] of Object.entries(source)){
+        const props=countyFeatureByFips[fips]?.properties;
+        if(!props) continue;
+        const code=String(props.STATE).padStart(2,"0");
+        for(const alert of alerts){
+            const key=fips+"|"+getAlertCountId(alert);
+            if(seen.has(key)) continue;
+            seen.add(key);
+            const expired=Date.parse(alert.expires);
+            if(!Number.isFinite(expired) || expired>now) continue;
+            rows.push({
+                state:stateAbbreviations[code] || code,
+                county:props.NAME || fips,
+                event:alert.event || "Untitled",
+                issued:getAlertIssuedTime(alert),
+                expired,
+                ends:Date.parse(alert.ends)
+            });
+        }
+    }
+    rows.sort((a,b)=>b.expired-a.expired || a.state.localeCompare(b.state) ||
+        a.county.localeCompare(b.county) || a.event.localeCompare(b.event));
+    dialog.dataset.key="x";
+    dialog.onkeydown=null;
+    dialog.querySelector("h3").textContent="Expired Messages in Active Weather Alerts";
+    dialog.querySelector("div").setAttribute("aria-label","Expired weather alerts by county");
+    dialog.querySelector("p").textContent=(rows.length ? rows.length+" county entries" : "No expired messages")+
+        " · Active feed as of "+new Date(now).toLocaleString()+" · Local time";
+    const columns=["State","County","Weather alert","Issued","Message Expired","Event Ends"];
+    dialog.querySelector("thead tr").replaceChildren(...columns.map(label=>{
+        const th=document.createElement("th");
+        th.scope="col";
+        th.textContent=label;
+        return th;
+    }));
+    const format=new Intl.DateTimeFormat(undefined,{dateStyle:"short",timeStyle:"medium"});
+    const body=dialog.querySelector("tbody");
+    body.replaceChildren();
+    for(const item of rows){
+        const row=body.insertRow();
+        for(const value of [item.state,item.county,item.event,
+            item.issued ? format.format(item.issued) : "N/A",format.format(item.expired),
+            Number.isFinite(item.ends) ? format.format(item.ends) : "N/A"]){
+            row.insertCell().textContent=value;
+        }
+    }
+    openReportWindow(dialog);
+}
+
+function showStateReport(dialog,key){
+    if(key==="x") return showExpiredReport(dialog);
     const states=new Map();
     const source=historyMapActive ? historyMapCountyAlerts : rawData;
     for(const [fips,feature] of Object.entries(countyFeatureByFips)){
@@ -37,26 +92,164 @@ function showStateReport(dialog){
 
     const period=historyMapActive ? historyMapRangeLabel :
         historyModeActive ? new Date(historyFrameTimestamp).toLocaleString() : "Live map";
-    dialog.querySelector("p").textContent=states.size
-        ? period+" · Distinct alerts and impacted counties by state and alert type" : "County data unavailable";
+    const byEvent=key==="e";
+    dialog.dataset.key=key;
+    dialog.querySelector("h3").textContent=byEvent ? "Weather Events" : "State Report";
+    const region=dialog.querySelector("div");
+    region.setAttribute("aria-label",byEvent ? "States by weather event" : "Alert counts by state");
+    const codes=[...states.keys()].sort();
+    const events=new Map();
+    for(const state of codes){
+        const {alertTitleCounts,countyTitleCounts}=getAlertTitleSummary(states.get(state));
+        let activeCounts=alertTitleCounts;
+        if(!byEvent && !historyMapActive){
+            const active={};
+            for(const [fips,alerts] of Object.entries(states.get(state))){
+                active[fips]=alerts.filter(alert=>!isExpired(alert));
+            }
+            activeCounts=getAlertTitleSummary(active).alertTitleCounts;
+        }
+        for(const title of Object.keys(alertTitleCounts)){
+            if(!events.has(title)) events.set(title,new Map());
+            events.get(title).set(state,{alerts:activeCounts[title] || 0,counties:countyTitleCounts[title]});
+        }
+    }
+    function heading(label,scope){
+        const th=document.createElement("th");
+        th.scope=scope;
+        th.textContent=label;
+        return th;
+    }
+    const titles=[...events.keys()].sort((a,b)=>a.localeCompare(b));
+    const columns=byEvent ? ["Weather event","Affected states"] : ["State",...titles];
+    dialog.querySelector("thead tr").replaceChildren(...columns.map(label=>heading(label,"col")));
     const body=dialog.querySelector("tbody");
     body.replaceChildren();
-    const inactive=[];
-    function addRow(state,title,count,counties){
-        const row=body.insertRow();
-        if(!count) row.className="inactive";
-        for(const value of [state,title,count,counties]) row.insertCell().textContent=value;
+    const hint="Select states or events to combine matches. Esc clears selections.";
+    const selected=new Set();
+    const rows=new Map();
+    const cells=new Map();
+    let axis=null;
+    let collapsed=false;
+    function clearSelection(){
+        for(const button of selected) button.setAttribute("aria-pressed","false");
+        selected.clear();
+        axis=null;
+        collapsed=false;
     }
-    for(const state of [...states.keys()].sort()){
-        const {alertTitleCounts,countyTitleCounts}=getAlertTitleSummary(states.get(state));
-        const titles=Object.keys(alertTitleCounts).sort();
-        if(!titles.length) inactive.push(state);
-        for(const title of titles) addRow(state,title,alertTitleCounts[title],countyTitleCounts[title]);
+    function toggleFilter(button){
+        const nextAxis=button.parentElement.scope;
+        if(axis!==nextAxis) clearSelection();
+        axis=nextAxis;
+        if(selected.has(button)) selected.delete(button);
+        else selected.add(button);
+        button.setAttribute("aria-pressed",String(selected.has(button)));
+        applyFilters();
+        if(axis==="row") region.scrollLeft=0;
+        else region.scrollTop=0;
     }
-    for(const state of inactive) addRow(state,"No matching alerts",0,0);
-    dialog.showModal();
+    function applyFilters(){
+        const labels=[...selected].map(item=>item.textContent);
+        const byState=axis==="row";
+        if(!labels.length) collapsed=false;
+        for(const [code,row] of rows){
+            row.hidden=byState ? collapsed && !labels.includes(code) :
+                labels.length>0 && !labels.some(title=>events.get(title).has(code));
+        }
+        const hidden=titles.map(title=>byState ?
+            labels.length>0 && !labels.some(code=>events.get(title).has(code)) :
+            collapsed && !labels.includes(title));
+        for(const row of dialog.querySelector("table").rows){
+            hidden.forEach((hide,index)=>row.cells[index+1].hidden=hide);
+        }
+        const prefix=byState ? (hidden.every(Boolean) ? "No matching events in " : "Events in ") : "States affected by ";
+        const action=collapsed ? "expand" : "collapse";
+        filterHint.textContent=labels.length ? prefix+labels.join(", ")+
+            ". C to "+action+(byState ? " rows" : " columns")+". Esc clears selections." : hint;
+    }
+    const filterHint=document.createElement("span");
+    filterHint.setAttribute("aria-live","polite");
+    filterHint.textContent=hint;
+    function makeFilterButton(cell){
+        const button=document.createElement("button");
+        button.type="button";
+        button.textContent=cell.textContent;
+        button.setAttribute("aria-pressed","false");
+        button.addEventListener("click",()=>toggleFilter(button));
+        cell.replaceChildren(button);
+    }
+    if(!byEvent && events.size){
+        for(const cell of dialog.querySelectorAll("thead th:not(:first-child)")){
+            makeFilterButton(cell);
+        }
+    }
+    if(byEvent){
+        for(const title of titles){
+            const row=body.insertRow();
+            row.append(heading(title,"row"));
+            row.insertCell().textContent=[...events.get(title).keys()].join(", ");
+        }
+    } else if(events.size){
+        for(const state of codes){
+            const row=body.insertRow();
+            row.append(heading(state,"row"));
+            rows.set(state,row);
+            makeFilterButton(row.cells[0]);
+            for(const title of titles){
+                const counts=events.get(title);
+                const cell=row.insertCell();
+                if(counts.has(state)) cells.set(cell,counts.get(state));
+                else {
+                    cell.textContent="\u2014";
+                    cell.className="inactive";
+                }
+            }
+        }
+    }
+    const summary=dialog.querySelector("p");
+    summary.textContent=!states.size ? "County data unavailable" :
+        events.size ? period : period+" \u00b7 No matching alerts";
+    let toggleMetric=null;
+    if(!byEvent && events.size){
+        let showAlerts=false;
+        const metric=document.createElement("strong");
+        metric.setAttribute("aria-live","polite");
+        summary.append(" \u00b7 ",metric," (Space to switch)",document.createElement("br"),filterHint);
+        function updateCounts(){
+            metric.textContent=showAlerts ? (historyMapActive ? "Distinct alerts in range" : "Active alerts") : "Impacted counties";
+            for(const [cell,counts] of cells) cell.textContent=showAlerts ? counts.alerts : counts.counties;
+        }
+        updateCounts();
+        toggleMetric=()=>{
+            showAlerts=!showAlerts;
+            updateCounts();
+        };
+    }
+    dialog.onkeydown=byEvent ? null : e=>{
+        if(e.key==="Escape"){
+            e.preventDefault();
+            clearSelection();
+            applyFilters();
+        } else if(selected.size && e.key.toLowerCase()==="c" && !e.ctrlKey && !e.altKey && !e.metaKey){
+            e.preventDefault();
+            if(!e.repeat){
+                collapsed=!collapsed;
+                applyFilters();
+            }
+        } else if(toggleMetric && isSpaceKeyEvent(e) && !e.ctrlKey && !e.altKey && !e.metaKey){
+            e.preventDefault();
+            if(!e.repeat) toggleMetric();
+        }
+    };
+    openReportWindow(dialog);
+}
+
+function openReportWindow(dialog){
     const region=dialog.querySelector("div");
+    restoreReportWindow();
+    if(!dialog.open) dialog.showModal();
     region.scrollTop=0;
+    region.scrollLeft=0;
     region.focus();
 }
 
@@ -476,7 +669,7 @@ function renderHistoryAlertReferencePopup(panel,alertHash,result,statusText=""){
         <i>${escapeHtml(alert.severity || "N/A")}</i><br><br>
 
         <b>Start:</b> ${alert.sent ? escapeHtml(new Date(alert.sent).toLocaleString()) : "N/A"}<br>
-        <b>Expires:</b> ${alert.expires ? escapeHtml(new Date(alert.expires).toLocaleString()) : "N/A"}<br><br>
+        ${renderAlertTimes(alert)}<br>
 
         <b>Headline:</b><br>
         ${escapeHtml(alert.headline || "No headline provided.")}<br><br>

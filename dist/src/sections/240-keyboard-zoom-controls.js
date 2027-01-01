@@ -57,13 +57,17 @@ function togglePopupWindowsVisibility(){
 
 Webmap.services.dom.listenDocument('keydown',(e) => {
     const report=document.getElementById("stateReport");
-    const reportKey=(e.key==="b" || e.key==="B") && !e.ctrlKey && !e.altKey && !e.metaKey;
+    const key=e.key.toLowerCase();
+    const reportKey=(key==="b" || key==="e" || key==="x") && !e.ctrlKey && !e.altKey && !e.metaKey;
     if(report.open){
-        if(reportKey && !e.repeat) report.close();
+        if(reportKey && !e.repeat){
+            if(report.dataset.key===key) report.close();
+            else showStateReport(report,key);
+        }
         return;
     }
     if(reportKey){
-        if(!e.repeat && !isFormControl(e.target)) showStateReport(report);
+        if(!e.repeat && !isFormControl(e.target)) showStateReport(report,key);
         return;
     }
     if (shouldIgnoreShortcutEvent(e)) return;

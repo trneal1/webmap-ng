@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"/>
 <title>NWS Dashboard</title>
-
+
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
-  <script type="module" crossorigin src="/assets/webmap-leSq0mDP.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/webmap-DVZ5FxSC.css">
+  <script type="module" crossorigin src="/assets/webmap-DDydUsp5.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/webmap-Cb1yY-RY.css">
 </head>
 <body tabindex="0">
 
@@ -184,6 +184,8 @@
         <kbd>G</kbd><span>Event plot</span>
         <kbd>T</kbd><span>Event title filter</span>
         <kbd>b</kbd><span>State report by alert type</span>
+        <kbd>e</kbd><span>Weather events by affected state</span>
+        <kbd>x</kbd><span>Expired weather alerts by county</span>
         <kbd>Q</kbd><span>Precipitation controls</span>
         <kbd>Y</kbd><span>Lightning controls</span>
         <kbd>K</kbd><span>Cloud layer on/off</span>
@@ -449,20 +451,21 @@
 </div>
 
 <dialog id="stateReport" aria-labelledby="stateReportTitle">
-  <header>
-    <form method="dialog"><button aria-label="Close state report">Close</button></form>
+  <header title="Drag to move report">
+    <form method="dialog"><button aria-label="Close report">Close</button></form>
     <h3 id="stateReportTitle">State Report</h3>
     <p></p>
   </header>
   <div tabindex="0" role="region" aria-label="Alert counts by state">
     <table>
-      <thead><tr><th>State</th><th>Weather alert type</th><th>Alerts</th><th>Impacted counties</th></tr></thead>
+      <thead><tr></tr></thead>
       <tbody></tbody>
     </table>
   </div>
+  <span class="reportGrip" title="Drag to resize report"></span>
 </dialog>
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-
+
 
 </body>
 </html>

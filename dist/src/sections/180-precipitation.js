@@ -15,7 +15,7 @@ function isSpaceKeyEvent(e){
 }
 
 function handlePrecipSpaceSample(e){
-    if(!isSpaceKeyEvent(e) || !isPrecipLayerEnabled()) return false;
+    if(!isSpaceKeyEvent(e) || document.getElementById("stateReport").open || !isPrecipLayerEnabled()) return false;
 
     e.preventDefault();
     e.stopPropagation();
